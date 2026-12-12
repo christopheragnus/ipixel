@@ -687,12 +687,15 @@ async function refreshSlots() {
           libraryNames.includes(item.name),
       )
     ) {
-      for (const item of savedOrder) addEntry(item.slot, item.name);
+      for (const item of savedOrder) addEntry(item.slot, item.name, item.repeats);
     } else {
       for (const [n, r] of lastProgram.length ? lastProgram : known)
         addEntry(+n, r.label);
     }
-    if (!$("programRows").children.length) addEntry(1);
+    if (!$("programRows").children.length) {
+      addEntry(1);
+      addEntry(2);
+    }
     programReady = true;
     $("programEditor").disabled = panelBusy;
   }
@@ -798,11 +801,12 @@ function fillOptions(select, value) {
   );
   select.value = value;
 }
-function addEntry(slot, title = "") {
+function addEntry(slot, title = "", repeats) {
   const row = document.createElement("div");
   row.className = "row";
   const number = document.createElement("input");
   Object.assign(number, {
+    name: "slot",
     type: "number",
     min: 1,
     max: 100,
@@ -815,7 +819,21 @@ function addEntry(slot, title = "") {
   select.required = true;
   select.setAttribute("aria-label", "Program animation");
   fillOptions(select, title);
-  row.append(label, select);
+  const count = document.createElement("input");
+  Object.assign(count, {
+    name: "repeats",
+    type: "number",
+    min: 1,
+    max: 1500,
+    required: true,
+    value: repeats ?? (slot === 2 ? 3 : 1),
+  });
+  number.onchange = () => {
+    count.value = number.valueAsNumber === 2 ? 3 : 1;
+  };
+  const repeatLabel = document.createElement("label");
+  repeatLabel.append("Repeat count ", count);
+  row.append(label, select, repeatLabel);
   for (const [symbol, description, action] of [
     [
       "↑",
@@ -843,7 +861,7 @@ function addEntry(slot, title = "") {
   $("programRows").append(row);
 }
 $("addProgram").onclick = () => {
-  const slots = new Set([...all("#programRows input")].map((el) => +el.value));
+  const slots = new Set([...all("#programRows [name=slot]")].map((el) => +el.value));
   let n = 1;
   while (slots.has(n)) n++;
   if (n <= 100) addEntry(n);
@@ -851,10 +869,11 @@ $("addProgram").onclick = () => {
 $("sendProgram").onclick = async () => {
   const entries = [];
   for (const row of $("programRows").children) {
-    const slot = row.querySelector("input"),
+    const slot = row.querySelector("[name=slot]"),
+      repeats = row.querySelector("[name=repeats]"),
       select = row.querySelector("select");
-    if (!slot.reportValidity() || !select.reportValidity()) return;
-    entries.push({ slot: +slot.value, name: select.value });
+    if (!slot.reportValidity() || !select.reportValidity() || !repeats.reportValidity()) return;
+    entries.push({ slot: +slot.value, name: select.value, repeats: +repeats.value });
   }
   if (
     !entries.length ||
@@ -865,7 +884,7 @@ $("sendProgram").onclick = async () => {
     return;
   }
   const summary = entries
-    .map((item) => "Slot " + item.slot + " · " + item.name)
+    .map((item) => `Slot ${item.slot} · ${item.name} × ${item.repeats}`)
     .join("\n");
   if (
     !confirm(

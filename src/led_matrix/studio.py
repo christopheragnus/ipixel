@@ -39,15 +39,17 @@ def artwork(name):
     return Path("animations") / name / "animation.gif"
 
 
-def read_frames(source, mode="fit"):
+def read_frames(source, mode="fit", *, max_frames=500):
     frames = []
     delays = []
     with Image.open(source, formats=["PNG", "JPEG", "GIF", "WEBP"]) as im:
         if im.width * im.height > 20000000:
             raise ValueError("Image exceeds 20 megapixels")
         for i, f in enumerate(ImageSequence.Iterator(im)):
-            if i >= 500 or (i + 1) * im.width * im.height > 120000000:
-                raise ValueError("Use up to 500 frames and 120 megapixels total")
+            if i >= max_frames or (i + 1) * im.width * im.height > 120000000:
+                raise ValueError(
+                    f"Use up to {max_frames} frames and 120 megapixels total"
+                )
             img = ImageOps.exif_transpose(f).convert("RGBA")
             resize = {
                 "fit": ImageOps.pad,
@@ -62,11 +64,11 @@ def read_frames(source, mode="fit"):
     return {"frames": frames, "delays": delays}
 
 
-def write_gif(data):
+def write_gif(data, *, max_frames=500):
     frames = data["frames"]
     delays = data["delays"]
     if (
-        not 1 <= len(frames) <= 500
+        not 1 <= len(frames) <= max_frames
         or len(delays) != len(frames)
         or not all(type(d) == int and 10 <= d <= 655350 for d in delays)
     ):
@@ -187,9 +189,12 @@ def action(op, data, cfg, progress=None, stop=None):
             if progress is None or data.get("confirmed") is not True:
                 raise ValueError("Confirm the program and destination slots first")
             entries = [
-                (item["slot"], artwork(item["name"])) for item in data["entries"]
+                (item["slot"], artwork(item["name"]), item.get("repeats", 1))
+                for item in data["entries"]
             ]
-            return asyncio.run(program(entries, cfg, progress, slots, read_frames))
+            return asyncio.run(
+                program(entries, cfg, progress, slots, read_frames, write_gif)
+            )
         if op == "save":
             path = artwork(data["name"])
             gif = write_gif(data)

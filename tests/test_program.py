@@ -1,3 +1,4 @@
+from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -22,6 +23,7 @@ def test_program(tmp_path, monkeypatch, accepted):
     ]
     for item in entries:
         render(item["name"], item["name"], 10, 3, 1)
+    entries[1]["repeats"] = 3
     client = MagicMock()
     client.__aenter__.return_value = client
     client.get_device_info.return_value = SimpleNamespace(width=96, height=16)
@@ -65,7 +67,19 @@ def test_program(tmp_path, monkeypatch, accepted):
         )
 
     if accepted:
+        for invalid in (0, True, 1.5, 51):
+            entries[1]["repeats"] = invalid
+            with pytest.raises(ValueError, match="Slot 2"):
+                send()
+        client.__aenter__.assert_not_called()
+        entries[1]["repeats"] = 3
         send()
+        for slot, name, plays in [(1, "heartbeat", 1), (2, "cityscape", 3)]:
+            payload = b"".join(m[15:] for m in messages[1:] if m[14] == slot)
+            original = studio.read_frames(studio.artwork(name))
+            assert studio.read_frames(BytesIO(payload)) == {
+                key: values * plays for key, values in original.items()
+            }
         assert [m[14] for m in messages[1:]] == [1] + [2] * (len(messages) - 2)
         assert len(messages) > 3
         assert events[-1]["stage"] == "Confirmed"
