@@ -21,7 +21,7 @@ async function api(op, data = {}) {
   const r = await fetch("/" + op, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
+    body: JSON.stringify({ ...data, expectedAddress: $("device").textContent }),
   });
   if (!r.headers.get("Content-Type")?.includes("json"))
     throw Error("Studio request failed (" + r.status + ")");
@@ -433,7 +433,7 @@ async function upload(payload) {
     const response = await fetch(payload.entries ? "/program" : "/transfer", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...payload, expectedAddress: $("device").textContent }),
     });
     if (!response.ok)
       throw Error("Upload request failed (" + response.status + ")");
@@ -493,6 +493,12 @@ async function upload(payload) {
   }
 }
 
+function showBrightness(level) {
+  $("lastBrightness").textContent = level == null
+    ? "Panel brightness unknown"
+    : `Last sent by Studio · ${level}%`;
+}
+
 async function device(op, params = {}) {
   const slot = +$("slot").value;
   if (
@@ -518,6 +524,7 @@ async function device(op, params = {}) {
             brightness: +$("light").value,
           });
     status(data.message);
+    if (!data.stopped) showBrightness(data.lastBrightness);
     if (op === "upload" && !data.stopped && slot) await refreshSlots();
   } catch (error) {
     status(error.message);
@@ -525,6 +532,49 @@ async function device(op, params = {}) {
     setPanelBusy(false);
   }
 }
+$("scan").onclick = async () => {
+  setPanelBusy(true);
+  $("picker").hidden = true;
+  $("scanStatus").textContent = "Scanning for 10 seconds…";
+  try {
+    const { devices } = await api("scan");
+    const options = Object.entries(devices).map(
+      ([address, label]) => new Option(label + " · " + address, address),
+    );
+    $("panels").replaceChildren(...options);
+    $("picker").hidden = !options.length;
+    $("scanStatus").textContent = options.length
+      ? "Choose your LED panel."
+      : "No panels found. Check power and disconnect the phone app.";
+  } catch (error) {
+    $("scanStatus").textContent = error.message;
+  } finally {
+    setPanelBusy(false);
+  }
+};
+$("connect").onclick = async () => {
+  setPanelBusy(true);
+  $("scanStatus").textContent = "Checking panel size…";
+  try {
+    const result = await api("connect", { address: $("panels").value });
+    showBrightness(result.lastBrightness);
+    $("picker").hidden = true;
+    $("scanStatus").textContent = result.message + " · Selected for this session";
+    if ($("device").textContent !== result.address) {
+      $("device").textContent = result.address;
+      $("slot").value = 0;
+      $("orientation").value = "";
+      $("programRows").replaceChildren();
+      $("programMessage").textContent = "";
+      programReady = false;
+      await refreshSlots();
+    }
+  } catch (error) {
+    $("scanStatus").textContent = error.message;
+  } finally {
+    setPanelBusy(false);
+  }
+};
 $("check").onclick = () => device("info");
 $("applyBrightness").onclick = () =>
   device("brightness", { brightness: $("light").valueAsNumber });
@@ -546,7 +596,9 @@ async function library(first) {
   const config = await api("library");
   if (first) {
     $("device").textContent = config.address;
+    if (!config.address) $("scanStatus").textContent = "Scan to choose a panel.";
     $("light").value = config.brightness;
+    showBrightness(config.lastBrightness);
     $("light").oninput();
   }
   $("tiles").replaceChildren();
@@ -725,6 +777,9 @@ function setPanelBusy(value) {
   for (const id of [
     "showSlot",
     "check",
+    "scan",
+    "panels",
+    "connect",
     "send",
     "light",
     "applyBrightness",

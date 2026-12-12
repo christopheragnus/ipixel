@@ -10,7 +10,7 @@
       <div class="logo"></div>
       <strong>iPixel <span>Studio</span></strong>
       <div class="space"></div>
-      <small id="device"></small><button id="check">Check panel</button>
+      <button id="check">Check panel</button>
     </div>
   </header>
   <main class="shell">
@@ -212,11 +212,25 @@
       </section>
       <section class="send">
         <h2>Panel output</h2>
+        <div class="bluetooth">
+          <div class="row">
+            <label for="panels">Bluetooth</label>
+            <div class="space"></div>
+            <button id="scan">Scan</button>
+          </div>
+          <small id="device"></small>
+          <div id="picker" hidden>
+            <select id="panels"></select>
+            <button id="connect">Connect</button>
+          </div>
+          <small id="scanStatus" role="status"></small>
+        </div>
         <div class="row">
-          <label for="light">Brightness</label>
+          <label for="light">Target brightness</label>
           <div class="space"></div>
           <output id="percent" for="light"></output>
         </div>
+        <small id="lastBrightness" role="status"></small>
         <input type="range" id="light" min="0" max="100" step="1" />
         <button id="applyBrightness">Apply brightness</button>
         <div class="orientation">

@@ -150,6 +150,7 @@ def action(op, data, cfg, progress=None, stop=None):
             "names": names,
             "address": cfg["address"],
             "brightness": cfg["brightness"],
+            "lastBrightness": cfg.get("sent_levels", {}).get(cfg["address"]),
         }
     if op == "load":
         return read_frames(artwork(data["name"]))
@@ -163,6 +164,25 @@ def action(op, data, cfg, progress=None, stop=None):
     if not lock.acquire(False):
         raise ValueError("Panel or library busy. Try again shortly.")
     try:
+        if op == "scan":
+            try:
+                devices = asyncio.run(bluetooth.discover(10))
+            except TimeoutError as exc:
+                raise ValueError(
+                    "Scan timed out. Check Bluetooth access and retry."
+                ) from exc
+            cfg["discovered"] = {
+                d.address: d.name
+                for d in devices
+                if re.search(r"(?<![A-Za-z])LED", d.name)
+            }
+            return {"devices": cfg["discovered"]}
+        if op != "save" and data.get("expectedAddress", cfg.get("address")) != cfg.get(
+            "address"
+        ):
+            raise ValueError(
+                "Panel changed in another tab. Save edits and reload Studio."
+            )
         if op == "program":
             if progress is None or data.get("confirmed") is not True:
                 raise ValueError("Confirm the program and destination slots first")
@@ -183,8 +203,13 @@ def action(op, data, cfg, progress=None, stop=None):
             return preview(path, cfg["scale"])
         if op == "note":
             return slots(cfg["address"], int(data["slot"]), data["label"].strip())
-        if op not in ("upload", "info", "brightness", "show", "orientation"):
+        if op not in ("connect", "upload", "info", "brightness", "show", "orientation"):
             raise ValueError("Unknown operation")
+        address = cfg["address"]
+        if op == "connect":
+            address = data.get("address")
+            if not isinstance(address, str) or address not in cfg.get("discovered", {}):
+                raise ValueError("Scan again and choose a discovered panel.")
         if op == "brightness" and type(data.get("brightness")) is not int:
             raise ValueError("Brightness must be an integer from 0 to 100")
         args = SimpleNamespace(
@@ -192,7 +217,7 @@ def action(op, data, cfg, progress=None, stop=None):
             progress=progress,
             stop=stop,
             cancellable=True,
-            address=cfg["address"],
+            address=address,
             slot=int(data.get("slot", 0)),
             orientation=data.get("orientation"),
             level=int(data.get("brightness", cfg["brightness"])),
@@ -213,9 +238,12 @@ def action(op, data, cfg, progress=None, stop=None):
                 raise ValueError(
                     f"Bluetooth {op} timed out. Check the panel before retrying."
                 ) from exc
+            if op == "connect":
+                cfg["address"] = address
             if op in ("brightness", "upload"):
                 # Reuse the last successful setting when Studio is refreshed.
                 cfg["brightness"] = args.level
+                cfg.setdefault("sent_levels", {})[address] = args.level
             if op == "upload" and args.slot:
                 try:
                     slots(
@@ -226,7 +254,11 @@ def action(op, data, cfg, progress=None, stop=None):
                     )
                 except (OSError, ValueError, TypeError) as exc:
                     message += f". Could not log slot locally: {exc}"
-            return {"message": message}
+            return {
+                "message": message,
+                "address": address,
+                "lastBrightness": cfg.get("sent_levels", {}).get(address),
+            }
     finally:
         lock.release()
 

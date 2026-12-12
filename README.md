@@ -83,10 +83,12 @@ uv run led info
 
 - **CLI** uses `--address` first, then `LED_ADDRESS`, then `config.toml`.
   Once you've checked the device, run `uv run led upload aquarium` in the
-  same terminal. The CLI applies the configured brightness (default 30%)
+  same terminal. The CLI applies the configured brightness (default 100%)
   before uploading.
-- **Studio** reads `address` directly from `config.toml`. Set it to your
-  panel's address, restart Studio and click **Check panel**. Load an
+- **Studio** starts with the address in `config.toml`. Under **Panel output**,
+  click **Scan**, choose your Bluetooth panel, then click **Connect**.
+  Studio verifies the 96 × 16 display before selecting it for all tabs until
+  the server restarts. Each command reconnects automatically. Load an
   animation, review the brightness and slot, then click **Send to panel**.
 
 Leave the slot at **0** for ordinary playback. A numbered slot can overwrite

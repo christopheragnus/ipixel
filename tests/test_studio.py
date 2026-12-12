@@ -50,6 +50,35 @@ def run(args, timeout=1):
     return asyncio.run(bluetooth.run(args, {"timeout": timeout, "brightness": 30}))
 
 
+def test_select_panel(panel, monkeypatch):
+    from led_matrix.studio import action
+
+    client, _ = panel
+    cfg = {"address": "old", "brightness": 30, "timeout": 1}
+    devices = [
+        SimpleNamespace(address="new", name="LED_BLE_123"),
+        SimpleNamespace(address="tv", name="Living room OLED"),
+    ]
+    monkeypatch.setattr(bluetooth, "scan_devices", AsyncMock(return_value=devices))
+    assert action("scan", {}, cfg)["devices"] == {"new": "LED_BLE_123"}
+    cfg["sent_levels"] = {"old": 45}
+    with pytest.raises(ValueError, match="Scan again"):
+        action("connect", {"address": "tv"}, cfg)
+    client.get_device_info.return_value.width = 64
+    with pytest.raises(ValueError, match="64x16"):
+        action("connect", {"address": "new"}, cfg)
+    assert cfg["address"] == "old"
+    client.get_device_info.return_value.width = 96
+    selected = action("connect", {"address": "new"}, cfg)
+    assert selected["address"] == "new"
+    assert selected["lastBrightness"] is None
+    assert action("library", {}, cfg)["address"] == "new"
+    with pytest.raises(ValueError, match="another tab"):
+        action("brightness", {"expectedAddress": "old", "brightness": 10}, cfg)
+    client.set_brightness.assert_not_called()
+    client.send_image.assert_not_called()
+
+
 def test_send(panel):
     client, args = panel
     run(args)
@@ -104,6 +133,8 @@ def test_studio_brightness(panel, level):
     client, _ = panel
     cfg = {"address": "test", "brightness": 30, "timeout": 1}
     result = action("brightness", {"brightness": level}, cfg)
+    assert result["lastBrightness"] == level
+    assert action("library", {}, cfg)["lastBrightness"] == level
     assert f"({level}%)" in result["message"]
     client.set_brightness.assert_awaited_once_with(level)
     client.send_image.assert_not_called()

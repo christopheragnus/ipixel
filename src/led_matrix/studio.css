@@ -215,6 +215,19 @@ nav button.active {
   margin-bottom: 9px;
   border-radius: 4px;
 }
+.bluetooth {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+.bluetooth small:not(:empty),
+#panels,
+#connect {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+}
 .orientation {
   border-block: 1px solid var(--line);
   padding-top: 14px;
@@ -283,9 +296,6 @@ button:disabled {
 @media (max-width: 850px) {
   .columns {
     grid-template-columns: 1fr;
-  }
-  #device {
-    display: none;
   }
   #tiles {
     grid-template-columns: repeat(2, 1fr);

@@ -52,10 +52,14 @@ async def send_with_progress(client, info, args):
     )
 
 
+async def discover(seconds):
+    async with asyncio.timeout(seconds + 5):
+        return await scan_devices(timeout=seconds)
+
+
 async def run(args, cfg):
     if args.command == "scan":
-        async with asyncio.timeout(args.seconds + 5):
-            devices = await scan_devices(timeout=args.seconds)
+        devices = await discover(args.seconds)
         return (
             "\n".join(f"{d.name} ({d.address})" for d in devices)
             or "No LED devices found. Check power and disconnect the phone app."
@@ -78,6 +82,13 @@ async def run(args, cfg):
     async with asyncio.timeout(cfg["timeout"]) as deadline:
         async with AsyncClient(args.address) as client:
             info = client.get_device_info()
+            if (
+                args.command in ("connect", "upload")
+                and (info.width, info.height) != SIZE
+            ):
+                raise ValueError(f"Unexpected display {info.width}x{info.height}")
+            if args.command == "connect":
+                return f"Verified {info.width} × {info.height}"
             if args.command == "info":
                 return str(info)
             if args.command == "orientation":
@@ -87,8 +98,6 @@ async def run(args, cfg):
                 await client.show_slot(args.slot)
                 return f"Slot {args.slot} requested. Check the panel for playback."
             if args.command == "upload":
-                if (info.width, info.height) != SIZE:
-                    raise ValueError(f"Unexpected display {info.width}x{info.height}")
                 await client.set_brightness(level)
                 # Give the transfer its own budget after discovery and setup.
                 deadline.reschedule(
