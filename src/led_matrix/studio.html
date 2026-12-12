@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>iPixel Studio</title
+  ><link rel="stylesheet" href="studio.css" />
+  <header>
+    <div class="row shell">
+      <div class="logo"></div>
+      <strong>iPixel <span>Studio</span></strong>
+      <div class="space"></div>
+      <small id="device"></small><button id="check">Check panel</button>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="row">
+      <h1 id="title">Untitled</h1>
+      <span class="chip">96 × 16</span>
+      <div class="space"></div>
+      <button id="blank">＋ New</button><button id="download">↓ GIF</button
+      ><button id="save">Save copy</button>
+    </div>
+    <section class="display">
+      <div id="screen">
+        <canvas id="panel" width="96" height="16"></canvas>
+        <div id="grid"></div>
+      </div>
+      <div class="row transport">
+        <button id="prev" aria-label="Previous frame">◀</button
+        ><button id="play" aria-label="Play or pause">Ⅱ</button
+        ><button id="next" aria-label="Next frame">▶</button
+        ><small id="counter"></small
+        ><input
+          type="range"
+          min="0"
+          value="0"
+          id="seek"
+          aria-label="Frame"
+        /><small id="time"></small
+        ><label><input type="checkbox" id="dots" checked /> LED grid</label>
+      </div>
+    </section>
+    <div class="columns">
+      <section>
+        <nav class="row">
+          <button data-tab="library">Library</button
+          ><button data-tab="draw">Draw</button
+          ><button data-tab="text">Text</button
+          ><button data-tab="media">Image / GIF</button
+          ><button data-tab="frames">Frames</button>
+          <button data-tab="slots">Slots</button>
+        </nav>
+        <div id="slots" class="pane" hidden>
+          <h2>Program List</h2>
+          <p>
+            Some panels show the LED logo even after acknowledging a program.
+            For continuous playback, try one combined GIF in slot 0 first.
+            Sending a program replaces the active list and writes each selected
+            slot. Keep the panel powered on until all uploads finish.
+          </p>
+          <fieldset id="programEditor" disabled>
+            <div id="programRows"></div>
+            <div class="row">
+              <button id="addProgram">＋ Add animation</button>
+              <button id="sendProgram">Send program</button>
+            </div>
+          </fieldset>
+          <p id="programMessage" role="status"></p>
+          <h2>Slot history</h2>
+          <p>
+            The panel cannot report its inventory here. This computer tracks
+            Studio uploads and your notes. Other slots are unknown, and changes
+            from other apps won't appear.
+          </p>
+          <div class="row">
+            <label
+              >Slot
+              <input
+                type="number"
+                id="target"
+                min="1"
+                max="255"
+                value="1"
+                required
+            /></label>
+            <button id="showSlot">Show on panel</button>
+            <button id="noteSlot">Edit local note</button>
+          </div>
+          <p id="slotState"></p>
+          <div class="row">
+            <select
+              id="slotTitle"
+              aria-label="Saved animation for this slot"
+            ></select>
+            <button id="linkSlot">Record as local note</button>
+          </div>
+          <p>
+            Show on panel requests one slot. An empty slot may leave the
+            previous animation playing. Automatic rotation depends on the panel
+            firmware.
+          </p>
+          <div id="records"></div>
+        </div>
+        <div id="library" class="pane">
+          <div class="row">
+            <strong id="savedCount">Saved on this computer</strong>
+            <div class="space"></div>
+            <button id="reloadLibrary">Refresh</button>
+          </div>
+          <p id="slotSummary"></p>
+          <div id="tiles"></div>
+        </div>
+        <div id="draw" class="pane" hidden>
+          <div class="row">
+            <input
+              type="color"
+              id="ink"
+              value="#ff5978"
+              aria-label="Brush color"
+            /><button data-tool="Pen">Pen</button
+            ><button data-tool="Eraser">Eraser</button
+            ><button data-tool="Fill">Fill</button
+            ><button data-tool="Picker">Picker</button>
+          </div>
+          <div id="colors" class="row"></div>
+          <p>Paint on the display above. Changes apply to the current frame.</p>
+          <div class="row">
+            <button id="undo">Undo</button><button id="flip">Mirror</button
+            ><button id="clear">Clear frame</button
+            ><button id="png">↓ PNG</button>
+          </div>
+        </div>
+        <div id="text" class="pane" hidden>
+          <label
+            >Message<input id="message" maxlength="255" value="Hello, Sydney!"
+          /></label>
+          <div class="row">
+            <label>Text <input type="color" id="fg" value="#beff65" /></label
+            ><label
+              >Background <input type="color" id="bg" value="#000000" /></label
+            ><label
+              >Size
+              <input
+                type="number"
+                id="size"
+                value="14"
+                min="6"
+                max="24" /></label
+            ><select id="font" aria-label="Typeface">
+              <option>monospace</option>
+              <option>sans-serif</option>
+              <option>serif</option>
+            </select>
+          </div>
+          <div class="row">
+            <select id="motion" aria-label="Text motion">
+              <option>Scroll left</option>
+              <option>Scroll right</option>
+              <option>Still</option></select
+            ><label
+              >FPS
+              <input
+                type="number"
+                id="rate"
+                min="1"
+                max="50"
+                value="15" /></label
+            ><button id="make">Render text</button>
+          </div>
+          <p>
+            Render to replace the canvas, then edit frames or send the preview.
+          </p>
+        </div>
+        <div id="media" class="pane" hidden>
+          <label id="drop"
+            >Drop an image or animation here<input
+              type="file"
+              id="file"
+              accept="image/png,image/jpeg,image/gif,image/webp"
+          /></label>
+          <div class="row">
+            <select id="fit" aria-label="Resize">
+              <option value="fit">Fit inside</option>
+              <option value="crop">Crop to fill</option>
+              <option value="stretch">Stretch</option></select
+            ><button id="load">Import to canvas</button>
+          </div>
+          <p>PNG, JPEG, WebP or GIF · up to 11 MB and 500 frames</p>
+        </div>
+        <div id="frames" class="pane" hidden>
+          <div class="row">
+            <button id="duplicate">Duplicate</button
+            ><button id="add">＋ Blank</button
+            ><button id="remove">Delete</button><button id="left">← Move</button
+            ><button id="right">Move →</button>
+          </div>
+          <div class="row">
+            <label
+              >Duration (ms)
+              <input
+                type="number"
+                min="10"
+                max="655350"
+                step="10"
+                id="delay" /></label
+            ><button id="apply">Apply to all</button
+            ><button id="reverse">Reverse</button>
+          </div>
+          <div id="strip" class="row"></div>
+        </div>
+      </section>
+      <section class="send">
+        <h2>Panel output</h2>
+        <div class="row">
+          <label for="light">Brightness</label>
+          <div class="space"></div>
+          <output id="percent" for="light"></output>
+        </div>
+        <input type="range" id="light" min="0" max="100" step="1" />
+        <button id="applyBrightness">Apply brightness</button>
+        <div class="orientation">
+          <div class="row">
+            <label for="orientation">Orientation</label>
+            <select
+              id="orientation"
+              required
+              aria-describedby="orientationHint"
+            >
+              <option value="" disabled selected>Choose…</option>
+              <option value="0">Normal</option>
+              <option value="1">Rotate 180°</option>
+              <option value="2">Mode 2</option>
+              <option value="3">Mode 3</option>
+            </select>
+          </div>
+          <button id="applyOrientation">Apply orientation</button>
+          <p id="orientationHint">
+            Applies directly to the panel. Modes 2 and 3 depend on the firmware.
+          </p>
+        </div>
+        <div class="row">
+          <label for="slot">Save slot</label>
+          <div class="space"></div>
+          <input type="number" min="0" max="255" value="0" id="slot" />
+        </div>
+        <p id="warning">0 plays without selecting a saved slot.</p>
+        <button id="send">↑ &nbsp; Send to panel</button>
+        <div id="transfer" hidden>
+          <div class="row">
+            <b id="stage"></b>
+            <div class="space"></div>
+            <output id="completion"></output>
+          </div>
+          <progress
+            id="meter"
+            max="100"
+            aria-label="Bluetooth upload"
+          ></progress>
+          <small id="stats"></small>
+          <button id="stopTransfer" hidden>Stop transfer</button>
+        </div>
+        <p id="status" role="status">Ready to preview locally</p>
+      </section>
+    </div>
+  </main>
+  <script src="studio.js"></script>
+</html>
